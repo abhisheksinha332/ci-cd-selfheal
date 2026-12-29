@@ -183,49 +183,49 @@ stages:
 # FRONTEND
 # =====================================================
 
-# - stage: Frontend
-#   displayName: Frontend
-#   # dependsOn: BackendDeploy
-#   jobs:
-#   - job: DeployFrontend
-#     displayName: Build and deploy frontend
-#     steps:
-#     - task: NodeTool@0
-#       inputs:
-#         versionSpec: '22.x'
+- stage: Frontend
+  displayName: Frontend
+  # dependsOn: BackendDeploy
+  jobs:
+  - job: DeployFrontend
+    displayName: Build and deploy frontend
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '22.x'
 
-#     - script: |
-#         set -euo pipefail
-#         npm ci
-#         npm run build
-#       workingDirectory: frontend
-#       displayName: Build Vite frontend
-#       env:
-#         VITE_API_BASE_URL: https://$(backendApp).azurewebsites.net
+    - script: |
+        set -euo pipefail
+        npm ci
+        npm run build
+      workingDirectory: frontend
+      displayName: Build Vite frontend
+      env:
+        VITE_API_BASE_URL: https://$(backendApp).azurewebsites.net
 
-#     - task: ArchiveFiles@2
-#       displayName: Archive frontend
-#       inputs:
-#         rootFolderOrFile: frontend/dist
-#         includeRootFolder: false
-#         archiveType: zip
-#         archiveFile: $(Build.ArtifactStagingDirectory)/frontend.zip
-#         replaceExistingArchive: true
+    - task: ArchiveFiles@2
+      displayName: Archive frontend
+      inputs:
+        rootFolderOrFile: frontend/dist
+        includeRootFolder: false
+        archiveType: zip
+        archiveFile: $(Build.ArtifactStagingDirectory)/frontend.zip
+        replaceExistingArchive: true
 
-#     - task: AzureCLI@2
-#       displayName: Deploy frontend package
-#       inputs:
-#         azureSubscription: $(azureServiceConnection)
-#         scriptType: bash
-#         scriptLocation: inlineScript
-#         inlineScript: |
-#           set -euo pipefail
-#           az webapp deploy \
-#             --resource-group "$RESOURCE_GROUP" \
-#             --name "$FRONTEND_APP" \
-#             --src-path "$PACKAGE" \
-#             --type zip
-#       env:
-#         RESOURCE_GROUP: $(resourceGroup)
-#         FRONTEND_APP: $(frontendApp)
-#         PACKAGE: $(Build.ArtifactStagingDirectory)/frontend.zip
+    - task: AzureCLI@2
+      displayName: Deploy frontend package
+      inputs:
+        azureSubscription: $(azureServiceConnection)
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -euo pipefail
+          az webapp deploy \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$FRONTEND_APP" \
+            --src-path "$PACKAGE" \
+            --type zip
+      env:
+        RESOURCE_GROUP: $(resourceGroup)
+        FRONTEND_APP: $(frontendApp)
+        PACKAGE: $(Build.ArtifactStagingDirectory)/frontend.zip

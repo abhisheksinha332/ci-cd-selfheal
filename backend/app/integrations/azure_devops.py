@@ -68,9 +68,10 @@ class AzureDevOpsClient:
 
     async def runs(self, pipeline_id: int, top: int = 50) -> list[dict[str, Any]]:
         project = self.project or (await self.projects())[0]["name"]
+        # The Build API includes branch, commit and start time; the Pipelines runs API does not.
         data = await self._get(
-            f"{project}/_apis/pipelines/{pipeline_id}/runs",
-            {"$top": top},
+            f"{project}/_apis/build/builds",
+            {"definitions": pipeline_id, "$top": top, "queryOrder": "queueTimeDescending"},
         )
         return data.get("value", [])
 

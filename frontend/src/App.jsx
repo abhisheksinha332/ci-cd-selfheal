@@ -129,9 +129,10 @@ function Pipelines() {
 function Runs() {
   const navigate = useNavigate()
   const pipelines = useApi('/api/v1/azure-devops/pipelines')
-  const firstId = pipelines.data?.[0]?.id
-  const runs = useApi(firstId ? `/api/v1/azure-devops/pipelines/${firstId}/runs` : '/api/v1/none', { enabled: !!firstId })
-  return <><PageHeader title="Pipeline Runs" subtitle="Execution history from Azure DevOps"/><section className="panel table-wrap"><table><thead><tr><th>Run ID</th><th>Status</th><th>Branch</th><th>Commit</th><th>Started</th><th></th></tr></thead><tbody>{(runs.data || []).map(r => <tr key={r.id}><td>{r.id}</td><td><StatusBadge status={r.result || r.status}/></td><td>{r.branch || r.sourceBranch || '—'}</td><td>{r.commit || r.sourceVersion || '—'}</td><td>{r.start_time || r.startTime || '—'}</td><td><button className="icon-button" onClick={() => navigate('/analysis')}><ChevronRight size={16}/></button></td></tr>)}</tbody></table></section></>
+  const [selectedId, setSelectedId] = useState('')
+  const pipelineId = selectedId || pipelines.data?.[0]?.id
+  const runs = useApi(pipelineId ? `/api/v1/azure-devops/pipelines/${pipelineId}/runs` : '/api/v1/none', { enabled: !!pipelineId })
+  return <><PageHeader title="Pipeline Runs" subtitle="Execution history from Azure DevOps"/><section className="panel table-wrap"><select className="search" aria-label="Pipeline" value={pipelineId || ''} onChange={e => setSelectedId(e.target.value)}>{(pipelines.data || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><table><thead><tr><th>Run ID</th><th>Status</th><th>Branch</th><th>Commit</th><th>Started</th><th></th></tr></thead><tbody>{(runs.data || []).map(r => <tr key={r.id}><td>{r.id}</td><td><StatusBadge status={r.result || r.status}/></td><td>{r.branch || r.sourceBranch || '—'}</td><td>{r.commit || r.sourceVersion || '—'}</td><td>{r.start_time || r.startTime || '—'}</td><td><button className="icon-button" onClick={() => navigate('/analysis')}><ChevronRight size={16}/></button></td></tr>)}</tbody></table></section></>
 }
 
 function Analysis() {
