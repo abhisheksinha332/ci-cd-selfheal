@@ -88,12 +88,12 @@ class AzureDevOpsClient:
 
     async def retry_run(self, run_id: int) -> dict[str, Any]:
         project = self.project or (await self.projects())[0]["name"]
-        query = {"api-version": self.api_version}
+        query = {"retry": "true", "api-version": self.api_version}
         async with httpx.AsyncClient(timeout=20.0, headers=self.headers) as client:
             response = await client.patch(
-                f"{self.org_url}/{project}/_apis/pipelines/runs/{run_id}?retry=true",
+                f"{self.org_url}/{project}/_apis/build/builds/{run_id}",
                 params=query,
-                json={},
+                json={"id": run_id},
             )
             response.raise_for_status()
             return response.json()

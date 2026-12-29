@@ -300,19 +300,72 @@ async def failure_categories():
 
 @router.post("/webhooks/azure-devops")
 async def webhook(request: Request):
-    payload = await request.json()
     settings = get_settings()
     secret = settings.azure_devops_webhook_secret
     if secret:
         supplied = request.headers.get(settings.azure_devops_webhook_header)
         if supplied != secret:
             raise HTTPException(status_code=401, detail="Invalid webhook credential")
+    try:
+        payload = await request.json()
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Request body must be a JSON object")
     event_id = str(payload.get("id") or payload.get("deliveryId") or "")
     if event_id:
         if await state.processed_webhooks.get(event_id):
             return {"accepted": True, "duplicate": True}
+    incident_id = await record_build_event(payload)
+    if event_id:
         await state.processed_webhooks.set(event_id, True)
-    return JSONResponse({"accepted": True, "duplicate": False}, status_code=202)
+    return JSONResponse({"accepted": True, "duplicate": False, "incident_id": incident_id}, status_code=202)
+
+
+async def record_build_event(payload: dict) -> str | None:
+    """Create or update an incident from an Azure DevOps "Build completed" event."""
+    if payload.get("eventType") != "build.complete":
+        return None
+    build = payload.get("resource") or {}
+    run_id = build.get("id")
+    # Resource version 1.0 reports the outcome in "status", 2.0 in "result".
+    result = str(build.get("result") or build.get("status") or "").lower()
+    if not run_id:
+        return None
+
+    incident_id = f"INC-{run_id}"
+    existing = await state.incidents.get(incident_id)
+    now = datetime.now(timezone.utc)
+    if result == "failed":
+        if existing:
+            # A retried build keeps its ID, so another failure counts against the retry limit.
+            incident = {**existing, "status": "DETECTED", "retry_count": existing["retry_count"] + 1}
+            incident["timeline"] = [*existing["timeline"], {"state": "DETECTED", "timestamp": now.isoformat()}]
+        else:
+            definition = build.get("definition") or {}
+            incident = Incident(
+                id=incident_id,
+                project=(build.get("project") or {}).get("name") or get_settings().azure_devops_project or "Unknown",
+                pipeline_id=definition.get("id") or 0,
+                pipeline_name=definition.get("name") or "Unknown pipeline",
+                run_id=run_id,
+                branch=build.get("sourceBranch"),
+                timestamp=now,
+                timeline=[{"state": "DETECTED", "timestamp": now.isoformat()}],
+            ).model_dump()
+    elif result == "succeeded" and existing:
+        incident = {**existing, "status": "RECOVERED"}
+        incident["timeline"] = [*existing["timeline"], {"state": "RECOVERED", "timestamp": now.isoformat()}]
+    else:
+        return None
+
+    await state.incidents.set(incident_id, incident)
+    for client in list(state.websocket_clients):
+        try:
+            await client.send_json({"type": "incident", "id": incident_id})
+        except Exception:
+            state.websocket_clients.discard(client)
+    return incident_id
 
 
 @router.websocket("/ws/events")
