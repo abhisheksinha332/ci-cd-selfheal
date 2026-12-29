@@ -28,6 +28,20 @@ def test_valid_state_transition():
     assert not transition("RECOVERED", "DETECTED")
 
 
+def test_analysis_accepts_llm_shape_variations():
+    analysis = Analysis.model_validate({
+        "confidence": "95%",
+        "evidence": ["Java 8 is not preinstalled", {"line": 12}],
+        "recommended_actions": "Use Java 17",
+        "verification_strategy": ["Re-run", "Check logs"],
+        "explanation": None,
+    })
+    assert analysis.confidence == 0.95
+    assert analysis.evidence == [{"message": "Java 8 is not preinstalled"}, {"line": "12"}]
+    assert analysis.recommended_actions == [{"description": "Use Java 17"}]
+    assert analysis.verification_strategy == "Re-run\nCheck logs"
+
+
 def test_analysis_validation():
     analysis = Analysis.model_validate({
         "failure_category": "network_timeout",

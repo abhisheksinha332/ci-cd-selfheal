@@ -17,8 +17,12 @@ class GroqService:
         client = AsyncGroq(api_key=settings.groq_api_key)
         prompt = (
             "Analyze the following sanitized CI/CD failure logs. "
-            "Return only valid JSON matching: failure_category, root_cause, explanation, "
-            "confidence, evidence, recommended_actions, automation_candidate, verification_strategy."
+            "Return only valid JSON with these fields: "
+            "failure_category (string), root_cause (string), explanation (string), "
+            "confidence (number from 0 to 1), "
+            'evidence (array of objects like {"source": string, "message": string}), '
+            'recommended_actions (array of objects like {"action_type": string, "description": string}), '
+            "automation_candidate (boolean), verification_strategy (string)."
         )
         response = await client.chat.completions.create(
             model=settings.groq_model,
@@ -34,4 +38,4 @@ class GroqService:
             payload: dict[str, Any] = json.loads(content)
             return Analysis.model_validate(payload)
         except (json.JSONDecodeError, ValidationError) as exc:
-            raise ValueError("Groq returned an invalid analysis") from exc
+            raise ValueError(f"Groq returned an invalid analysis: {str(exc)[:500]}") from exc
