@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart, Bar } from 'recharts'
 import api from './services/api'
+import { websocketUrl } from './services/websocket'
 import './App.css'
 
 const nav = [
@@ -46,8 +47,7 @@ function App() {
   }, [dark])
 
   useEffect(() => {
-    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const socket = new WebSocket(`${protocol}//${location.hostname}:8000/api/v1/ws/events`)
+    const socket = new WebSocket(websocketUrl(import.meta.env.VITE_API_BASE_URL, location))
     socket.onmessage = () => queryClient.invalidateQueries()
     return () => socket.close()
   }, [queryClient])

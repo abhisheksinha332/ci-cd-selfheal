@@ -1,0 +1,181 @@
+trigger:
+- main
+
+parameters:
+- name: deploy
+  displayName: Provision and deploy to Azure
+  type: boolean
+  default: false
+
+variables:
+  # Replace these values before enabling deployment.
+  azureServiceConnection: 'YOUR-AZURE-SERVICE-CONNECTION'
+  resourceGroup: 'ci-cd-selfheal-rg'
+  location: 'westeurope'
+  appServicePlan: 'ci-cd-selfheal-plan'
+  backendApp: 'YOUR-UNIQUE-SELFHEAL-BACKEND'
+  frontendApp: 'YOUR-UNIQUE-SELFHEAL-FRONTEND'
+  stateResourceGroup: 'YOUR-STATE-RESOURCE-GROUP'
+  stateStorageAccount: 'YOURSTATESTORAGEACCOUNT'
+  stateContainer: 'tfstate'
+  stateKey: 'ci-cd-selfheal.tfstate'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+- stage: Validate
+  jobs:
+  - job: Backend
+    steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.12'
+    - script: |
+        python -m pip install -r requirements.txt
+        python -m pytest tests
+      workingDirectory: backend
+      displayName: Test backend
+  - job: Frontend
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '22.x'
+    - script: |
+        npm ci
+        node --test src/services/websocket.test.js
+        npm run build
+      workingDirectory: frontend
+      displayName: Build frontend
+  - job: Terraform
+    steps:
+    - task: TerraformInstaller@2
+      inputs:
+        terraformVersion: '1.9.8'
+    - script: |
+        terraform fmt -check -recursive
+        terraform init -backend=false -input=false
+        terraform validate
+      workingDirectory: infra
+      displayName: Validate Terraform
+
+- ${{ if eq(parameters.deploy, true) }}:
+  - stage: Deploy
+    dependsOn: Validate
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+    - job: ProvisionAndDeploy
+      steps:
+      - task: TerraformInstaller@2
+        inputs:
+          terraformVersion: '1.9.8'
+      - task: AzureCLI@2
+        displayName: Provision Azure infrastructure
+        inputs:
+          azureSubscription: $(azureServiceConnection)
+          scriptType: bash
+          scriptLocation: inlineScript
+          workingDirectory: infra
+          addSpnToEnvironment: true
+          inlineScript: |
+            set -euo pipefail
+            export ARM_USE_AZUREAD=true
+            export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+            export ARM_CLIENT_ID="$servicePrincipalId"
+            export ARM_TENANT_ID="$tenantId"
+            if [ -n "${idToken:-}" ]; then
+              export ARM_USE_OIDC=true
+              export ARM_OIDC_TOKEN="$idToken"
+            elif [ -n "${servicePrincipalKey:-}" ]; then
+              export ARM_CLIENT_SECRET="$servicePrincipalKey"
+            else
+              echo "The service connection must use a service principal or workload identity federation." >&2
+              exit 1
+            fi
+            terraform init -input=false \
+              -backend-config="resource_group_name=$STATE_RESOURCE_GROUP" \
+              -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT" \
+              -backend-config="container_name=$STATE_CONTAINER" \
+              -backend-config="key=$STATE_KEY" \
+              -backend-config="use_azuread_auth=true"
+            terraform plan -input=false -out=tfplan
+            terraform apply -input=false tfplan
+        env:
+          STATE_RESOURCE_GROUP: $(stateResourceGroup)
+          STATE_STORAGE_ACCOUNT: $(stateStorageAccount)
+          STATE_CONTAINER: $(stateContainer)
+          STATE_KEY: $(stateKey)
+          TF_VAR_resource_group_name: $(resourceGroup)
+          TF_VAR_location: $(location)
+          TF_VAR_app_service_plan_name: $(appServicePlan)
+          TF_VAR_backend_app_name: $(backendApp)
+          TF_VAR_frontend_app_name: $(frontendApp)
+      - task: CopyFiles@2
+        displayName: Prepare backend package
+        inputs:
+          SourceFolder: backend
+          Contents: |
+            requirements.txt
+            app/**
+            !**/__pycache__/**
+            !**/*.pyc
+          TargetFolder: $(Build.ArtifactStagingDirectory)/backend
+      - task: ArchiveFiles@2
+        inputs:
+          rootFolderOrFile: $(Build.ArtifactStagingDirectory)/backend
+          includeRootFolder: false
+          archiveType: zip
+          archiveFile: $(Build.ArtifactStagingDirectory)/backend.zip
+      - task: AzureCLI@2
+        displayName: Deploy backend
+        inputs:
+          azureSubscription: $(azureServiceConnection)
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -euo pipefail
+            az webapp deploy --resource-group "$RESOURCE_GROUP" --name "$BACKEND_APP" \
+              --src-path "$PACKAGE" --type zip
+        env:
+          RESOURCE_GROUP: $(resourceGroup)
+          BACKEND_APP: $(backendApp)
+          PACKAGE: $(Build.ArtifactStagingDirectory)/backend.zip
+      - task: NodeTool@0
+        inputs:
+          versionSpec: '22.x'
+      - task: AzureCLI@2
+        displayName: Build frontend for backend
+        inputs:
+          azureSubscription: $(azureServiceConnection)
+          scriptType: bash
+          scriptLocation: inlineScript
+          workingDirectory: frontend
+          inlineScript: |
+            set -euo pipefail
+            hostname="$(az webapp show --resource-group "$RESOURCE_GROUP" --name "$BACKEND_APP" --query defaultHostName -o tsv)"
+            export VITE_API_BASE_URL="https://$hostname"
+            npm ci
+            npm run build
+        env:
+          RESOURCE_GROUP: $(resourceGroup)
+          BACKEND_APP: $(backendApp)
+      - task: ArchiveFiles@2
+        inputs:
+          rootFolderOrFile: frontend/dist
+          includeRootFolder: false
+          archiveType: zip
+          archiveFile: $(Build.ArtifactStagingDirectory)/frontend.zip
+      - task: AzureCLI@2
+        displayName: Deploy frontend
+        inputs:
+          azureSubscription: $(azureServiceConnection)
+          scriptType: bash
+          scriptLocation: inlineScript
+          inlineScript: |
+            set -euo pipefail
+            az webapp deploy --resource-group "$RESOURCE_GROUP" --name "$FRONTEND_APP" \
+              --src-path "$PACKAGE" --type zip
+        env:
+          RESOURCE_GROUP: $(resourceGroup)
+          FRONTEND_APP: $(frontendApp)
+          PACKAGE: $(Build.ArtifactStagingDirectory)/frontend.zip

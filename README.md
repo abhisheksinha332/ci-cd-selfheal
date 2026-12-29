@@ -37,9 +37,14 @@ Set `DEMO_MODE=true` for demo data or configure live Azure DevOps and Groq varia
 - `backend/` - FastAPI, Azure DevOps, Groq, monitoring, policy, and in-memory state
 - `docs/` - architecture and operational documentation
 - `docker-compose.yml` - frontend and backend containers only
+- `infra/` and `azure-pipelines.yml` - Azure App Service infrastructure and Azure DevOps pipeline
 
 ## Live configuration
 
 Configure `backend/.env` using `.env.example`. Never place Azure DevOps PAT or Groq keys in frontend variables.
 
 The initial version uses in-memory state only. Backend restart clears incidents, analyses, approvals, and recoveries. Automatic recovery remains disabled.
+
+## Azure deployment
+
+See [Azure DevOps setup](docs/azure-devops-setup.md) for pipeline prerequisites and deployment instructions. The deployment defaults to demo mode and does not provide user authentication; protect both apps before using live credentials.
