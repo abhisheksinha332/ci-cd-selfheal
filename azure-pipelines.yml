@@ -1,11 +1,5 @@
 trigger:
-- main
-
-parameters:
-- name: deploy
-  displayName: Provision and deploy to Azure
-  type: boolean
-  default: false
+- master
 
 pool:
   vmImage: ubuntu-latest
@@ -22,7 +16,7 @@ variables:
 - name: backendApp
   value: selfheal-backend
 - name: frontendApp
-  value: selfheal-frontend
+  value: ci-cd-selfheal-web-3327
 - name: stateResourceGroup
   value: abhi-rg
 - name: stateStorageAccount
@@ -84,7 +78,7 @@ stages:
 - stage: Terraform
   displayName: Terraform
   dependsOn: Validate
-  condition: and(succeeded(), eq('${{ parameters.deploy }}', 'true'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
   jobs:
   - job: Provision
     displayName: Terraform Plan and Apply
@@ -143,7 +137,6 @@ stages:
 - stage: BackendDeploy
   displayName: Backend
   dependsOn: Terraform
-  condition: and(succeeded(), eq('${{ parameters.deploy }}', 'true'))
   jobs:
   - job: Approval
     displayName: Approve deployment
@@ -193,7 +186,6 @@ stages:
 - stage: Frontend
   displayName: Frontend
   dependsOn: BackendDeploy
-  condition: and(succeeded(), eq('${{ parameters.deploy }}', 'true'))
   jobs:
   - job: DeployFrontend
     displayName: Build and deploy frontend
