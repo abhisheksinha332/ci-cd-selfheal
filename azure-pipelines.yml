@@ -24,11 +24,11 @@ variables:
 - name: frontendApp
   value: YOUR-UNIQUE-SELFHEAL-FRONTEND
 - name: stateResourceGroup
-  value: YOUR-STATE-RESOURCE-GROUP
+  value: abhi-rg
 - name: stateStorageAccount
-  value: YOURSTATESTORAGEACCOUNT
+  value: terraformstatefile3327za
 - name: stateContainer
-  value: tfstate
+  value: terraformstate
 - name: stateKey
   value: ci-cd-selfheal.tfstate
 
