@@ -136,7 +136,7 @@ stages:
 
 - stage: BackendDeploy
   displayName: Backend
-  # dependsOn: Terraform
+  dependsOn: Terraform
   jobs:
   - job: Approval
     displayName: Approve deployment
@@ -161,23 +161,23 @@ stages:
         archiveFile: $(Build.ArtifactStagingDirectory)/backend.zip
         replaceExistingArchive: true
 
-   - task: AzureCLI@2
-     displayName: Deploy backend package
-     inputs:
-       azureSubscription: $(azureServiceConnection)
-       scriptType: bash
-       scriptLocation: inlineScript
-       inlineScript: |
-         set -euo pipefail
-         az webapp deploy \
-           --resource-group "$RESOURCE_GROUP" \
-           --name "$BACKEND_APP" \
-           --src-path "$PACKAGE" \
-           --type zip
-     env:
-       RESOURCE_GROUP: $(resourceGroup)
-       BACKEND_APP: $(backendApp)
-       PACKAGE: $(Build.ArtifactStagingDirectory)/backend.zip
+    - task: AzureCLI@2
+      displayName: Deploy backend package
+      inputs:
+        azureSubscription: $(azureServiceConnection)
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -euo pipefail
+          az webapp deploy \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$BACKEND_APP" \
+            --src-path "$PACKAGE" \
+            --type zip
+      env:
+        RESOURCE_GROUP: $(resourceGroup)
+        BACKEND_APP: $(backendApp)
+        PACKAGE: $(Build.ArtifactStagingDirectory)/backend.zip
 
 # =====================================================
 # FRONTEND
