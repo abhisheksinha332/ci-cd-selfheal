@@ -136,7 +136,7 @@ stages:
 
 - stage: BackendDeploy
   displayName: Backend
-  dependsOn: Terraform
+  # dependsOn: Terraform
   jobs:
   - job: Approval
     displayName: Approve deployment
