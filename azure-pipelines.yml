@@ -134,50 +134,50 @@ stages:
 # BACKEND
 # =====================================================
 
-- stage: BackendDeploy
-  displayName: Backend
-  # dependsOn: Terraform
-  jobs:
-  - job: Approval
-    displayName: Approve deployment
-    pool: server
-    steps:
-    - task: ManualValidation@0
-      timeoutInMinutes: 1440
-      inputs:
-        instructions: Approve to deploy the backend and frontend applications.
-        notifyUsers: ''
+# - stage: BackendDeploy
+#   displayName: Backend
+#   # dependsOn: Terraform
+#   jobs:
+#   - job: Approval
+#     displayName: Approve deployment
+#     pool: server
+#     steps:
+#     - task: ManualValidation@0
+#       timeoutInMinutes: 1440
+#       inputs:
+#         instructions: Approve to deploy the backend and frontend applications.
+#         notifyUsers: ''
 
-  - job: DeployBackend
-    displayName: Deploy backend
-    dependsOn: Approval
-    steps:
-    - task: ArchiveFiles@2
-      displayName: Archive backend
-      inputs:
-        rootFolderOrFile: backend
-        includeRootFolder: false
-        archiveType: zip
-        archiveFile: $(Build.ArtifactStagingDirectory)/backend.zip
-        replaceExistingArchive: true
+#   - job: DeployBackend
+#     displayName: Deploy backend
+#     dependsOn: Approval
+#     steps:
+#     - task: ArchiveFiles@2
+#       displayName: Archive backend
+#       inputs:
+#         rootFolderOrFile: backend
+#         includeRootFolder: false
+#         archiveType: zip
+#         archiveFile: $(Build.ArtifactStagingDirectory)/backend.zip
+#         replaceExistingArchive: true
 
-    - task: AzureCLI@2
-      displayName: Deploy backend package
-      inputs:
-        azureSubscription: $(azureServiceConnection)
-        scriptType: bash
-        scriptLocation: inlineScript
-        inlineScript: |
-          set -euo pipefail
-          az webapp deploy \
-            --resource-group "$RESOURCE_GROUP" \
-            --name "$BACKEND_APP" \
-            --src-path "$PACKAGE" \
-            --type zip
-      env:
-        RESOURCE_GROUP: $(resourceGroup)
-        BACKEND_APP: $(backendApp)
-        PACKAGE: $(Build.ArtifactStagingDirectory)/backend.zip
+#    - task: AzureCLI@2
+#      displayName: Deploy backend package
+#      inputs:
+#        azureSubscription: $(azureServiceConnection)
+#        scriptType: bash
+#        scriptLocation: inlineScript
+#        inlineScript: |
+#          set -euo pipefail
+#          az webapp deploy \
+#            --resource-group "$RESOURCE_GROUP" \
+#            --name "$BACKEND_APP" \
+#            --src-path "$PACKAGE" \
+#            --type zip
+#      env:
+#        RESOURCE_GROUP: $(resourceGroup)
+#        BACKEND_APP: $(backendApp)
+#        PACKAGE: $(Build.ArtifactStagingDirectory)/backend.zip
 
 # =====================================================
 # FRONTEND
@@ -185,7 +185,7 @@ stages:
 
 - stage: Frontend
   displayName: Frontend
-  dependsOn: BackendDeploy
+  # dependsOn: BackendDeploy
   jobs:
   - job: DeployFrontend
     displayName: Build and deploy frontend

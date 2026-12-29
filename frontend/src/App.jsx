@@ -29,7 +29,7 @@ function useApi(path, options = {}) {
 }
 
 function StatusBadge({ status }) {
-  const normalized = String(status || 'unknown').toLower()
+  const normalized = String(status || 'unknown').toLowerCase()
   const tone = ['succeeded', 'success', 'recovered', 'healthy'].includes(normalized) ? 'success' : ['failed', 'recovery_failed'].includes(normalized) ? 'danger' : 'warning'
   return <span className={`badge ${tone}`}>{status || 'Unknown'}</span>
 }
@@ -122,7 +122,7 @@ function Projects() {
 function Pipelines() {
   const pipelines = useApi('/api/v1/azure-devops/pipelines')
   const [search, setSearch] = useState('')
-  const filtered = (pipelines.data || []).filter(p => p.name?.toLowerCase().includes(search.toLower()))
+  const filtered = (pipelines.data || []).filter(p => p.name?.toLowerCase().includes(search.toLowerCase()))
   return <><PageHeader title="Pipelines" subtitle="Search and monitor pipeline definitions" action={<button className="secondary-button"><RefreshCw size={15}/> Refresh</button>}/><section className="panel"><input className="search" placeholder="Search pipelines..." value={search} onChange={e => setSearch(e.target.value)}/><div className="table-wrap"><table><thead><tr><th>Name</th><th>Project</th><th>Latest run</th><th>Status</th><th>Duration</th><th></th></tr></thead><tbody>{filtered.map(p => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.project || p.projectName || '—'}</td><td>{p.latest_run || '—'}</td><td><StatusBadge status={p.status || p.result || 'unknown'}/></td><td>{p.duration || '—'}</td><td><button className="icon-button"><ChevronRight size={16}/></button></td></tr>)}</tbody></table></div></section></>
 }
 
