@@ -4,6 +4,28 @@ from types import SimpleNamespace
 from app.integrations import azure_devops
 
 
+def test_logs_returns_errors_and_failed_step_output():
+    paths = []
+
+    async def get(path, params=None):
+        paths.append(path)
+        return {"value": ["npm ERR! timeout"]}
+
+    client = azure_devops.AzureDevOpsClient.__new__(azure_devops.AzureDevOpsClient)
+    client.project = "P"
+    client._get = get
+    records = [
+        {"name": "Build", "type": "Task", "result": "succeeded", "log": {"id": 1}},
+        {"name": "Test", "type": "Task", "result": "failed", "log": {"id": 2},
+         "issues": [{"type": "error", "message": "exit code 1"}]},
+    ]
+
+    text = asyncio.run(client.logs(456, records))
+
+    assert paths == ["P/_apis/build/builds/456/logs/2"]
+    assert text == "Test: exit code 1\n\nnpm ERR! timeout"
+
+
 def test_retry_run_calls_azure_build_retry_endpoint(monkeypatch):
     request = {}
 

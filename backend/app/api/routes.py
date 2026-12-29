@@ -109,10 +109,9 @@ async def run_logs(run_id: int):
         return {"run_id": run_id, "logs": sanitize_log(text), "sanitized": True, "timeline": []}
     try:
         client = AzureDevOpsClient()
-        raw = await client.logs(run_id)
-        timeline = await client.timeline(run_id)
-        text = str(raw)
-        return {"run_id": run_id, "logs": sanitize_log(text), "sanitized": True, "timeline": timeline.get("records", [])}
+        records = (await client.timeline(run_id)).get("records", [])
+        text = await client.logs(run_id, records)
+        return {"run_id": run_id, "logs": sanitize_log(text), "sanitized": True, "timeline": records}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 

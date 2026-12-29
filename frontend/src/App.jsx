@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { NavLink, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Activity, AlertTriangle, Bot, ChevronRight, CircleCheck, GitBranch,
@@ -132,21 +132,28 @@ function Runs() {
   const [selectedId, setSelectedId] = useState('')
   const pipelineId = selectedId || pipelines.data?.[0]?.id
   const runs = useApi(pipelineId ? `/api/v1/azure-devops/pipelines/${pipelineId}/runs` : '/api/v1/none', { enabled: !!pipelineId })
-  return <><PageHeader title="Pipeline Runs" subtitle="Execution history from Azure DevOps"/><section className="panel table-wrap"><select className="search" aria-label="Pipeline" value={pipelineId || ''} onChange={e => setSelectedId(e.target.value)}>{(pipelines.data || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><table><thead><tr><th>Run ID</th><th>Status</th><th>Branch</th><th>Commit</th><th>Started</th><th></th></tr></thead><tbody>{(runs.data || []).map(r => <tr key={r.id}><td>{r.id}</td><td><StatusBadge status={r.result || r.status}/></td><td>{r.branch || r.sourceBranch || '—'}</td><td>{r.commit || r.sourceVersion || '—'}</td><td>{r.start_time || r.startTime || '—'}</td><td><button className="icon-button" onClick={() => navigate('/analysis')}><ChevronRight size={16}/></button></td></tr>)}</tbody></table></section></>
+  return <><PageHeader title="Pipeline Runs" subtitle="Execution history from Azure DevOps"/><section className="panel table-wrap"><select className="search" aria-label="Pipeline" value={pipelineId || ''} onChange={e => setSelectedId(e.target.value)}>{(pipelines.data || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><table><thead><tr><th>Run ID</th><th>Status</th><th>Branch</th><th>Commit</th><th>Started</th><th></th></tr></thead><tbody>{(runs.data || []).map(r => <tr key={r.id}><td>{r.id}</td><td><StatusBadge status={r.result || r.status}/></td><td>{r.branch || r.sourceBranch || '—'}</td><td>{r.commit || r.sourceVersion || '—'}</td><td>{r.start_time || r.startTime || '—'}</td><td><button className="icon-button" aria-label={`Analyze run ${r.id}`} onClick={() => navigate(`/analysis?pipeline=${pipelineId}&run=${r.id}`)}><ChevronRight size={16}/></button></td></tr>)}</tbody></table></section></>
 }
 
 function Analysis() {
-  const [analysis, setAnalysis] = useState(null)
-  const [logs, setLogs] = useState('')
+  const [params, setParams] = useSearchParams()
+  const [result, setResult] = useState({})
   const pipelines = useApi('/api/v1/azure-devops/pipelines')
-  const runId = 9000
-  const logsQuery = useApi(`/api/v1/azure-devops/runs/${runId}/logs`)
-  useEffect(() => setLogs(logsQuery.data?.logs || ''), [logsQuery.data])
+  const pipelineId = params.get('pipeline') || pipelines.data?.[0]?.id
+  const runs = useApi(pipelineId ? `/api/v1/azure-devops/pipelines/${pipelineId}/runs` : '/api/v1/none', { enabled: !!pipelineId })
+  const runId = Number(params.get('run') || (runs.data?.find(r => r.result === 'failed') || runs.data?.[0])?.id) || null
+  const logsQuery = useApi(`/api/v1/azure-devops/runs/${runId}/logs`, { enabled: !!runId })
+  const logs = logsQuery.data?.logs || ''
+  const analysis = result.runId === runId ? result.data : null
   const analyze = async () => {
-    const result = await api.post('/api/v1/ai/analyze', { run_id: runId, logs, category: 'network_timeout' })
-    setAnalysis(result.data)
+    try {
+      const response = await api.post('/api/v1/ai/analyze', { run_id: runId, logs, category: 'network_timeout' })
+      setResult({ runId, data: response.data })
+    } catch (e) {
+      setResult({ runId, error: e?.response?.data?.detail || 'AI analysis failed' })
+    }
   }
-  return <><PageHeader title="Failure Analysis" subtitle="Sanitized logs and structured AI findings" action={<button className="primary-button" onClick={analyze} disabled={!logs && !logsQuery.isLoading}><Bot size={15}/> Analyze with AI</button>}/><div className="analysis-grid"><section className="panel"><div className="panel-header"><h2>Sanitized Log Viewer</h2><StatusBadge status="Sanitized"/></div><pre className="log-viewer">{logs || (logsQuery.isLoading ? 'Loading logs...' : 'No logs available')}</pre></section><section className="panel"><div className="panel-header"><h2>AI Root Cause</h2></div>{analysis ? <div className="analysis-content"><span className="category">{analysis.failure_category}</span><h3>{analysis.root_cause}</h3><p>{analysis.explanation}</p><div className="confidence"><span>Confidence</span><strong>{Math.round(analysis.confidence * 100)}%</strong></div><h4>Recommended remediation</h4>{analysis.recommended_actions?.map((action, i) => <div className="recommendation" key={i}><CircleCheck size={16}/><span>{action.description}</span></div>)}</div> : <div className="empty-state"><Bot size={30}/><p>Run analysis to identify the root cause.</p></div>}</section></div></>
+  return <><PageHeader title="Failure Analysis" subtitle="Sanitized logs and structured AI findings" action={<button className="primary-button" onClick={analyze} disabled={!logs}><Bot size={15}/> Analyze with AI</button>}/><select className="search" aria-label="Pipeline" value={pipelineId || ''} onChange={e => setParams({ pipeline: e.target.value })}>{(pipelines.data || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select><select className="search" aria-label="Run" value={runId || ''} onChange={e => setParams({ pipeline: pipelineId, run: e.target.value })}>{(runs.data || []).map(r => <option key={r.id} value={r.id}>Run {r.id} - {r.result || r.status}</option>)}</select>{result.runId === runId && result.error && <div className="toast">{result.error}</div>}<div className="analysis-grid"><section className="panel"><div className="panel-header"><h2>Sanitized Log Viewer</h2><StatusBadge status="Sanitized"/></div><pre className="log-viewer">{logs || (logsQuery.isLoading ? 'Loading logs...' : logsQuery.error?.response?.data?.detail || 'No logs available')}</pre></section><section className="panel"><div className="panel-header"><h2>AI Root Cause</h2></div>{analysis ? <div className="analysis-content"><span className="category">{analysis.failure_category}</span><h3>{analysis.root_cause}</h3><p>{analysis.explanation}</p><div className="confidence"><span>Confidence</span><strong>{Math.round(analysis.confidence * 100)}%</strong></div><h4>Recommended remediation</h4>{analysis.recommended_actions?.map((action, i) => <div className="recommendation" key={i}><CircleCheck size={16}/><span>{action.description}</span></div>)}</div> : <div className="empty-state"><Bot size={30}/><p>Run analysis to identify the root cause.</p></div>}</section></div></>
 }
 
 function SelfHealing() {

@@ -36,7 +36,8 @@ class AzureDevOpsClient:
         async with httpx.AsyncClient(timeout=20.0, headers=self.headers) as client:
             response = await client.get(f"{self.org_url}/{path.lstrip('/')}", params=query)
             response.raise_for_status()
-            return response.json()
+            # A build that never started has no timeline and returns 204.
+            return {} if response.status_code == 204 else response.json()
 
     async def test_connection(self) -> dict[str, Any]:
         data = await self._get("_apis/projects", {"$top": 100})
@@ -83,9 +84,28 @@ class AzureDevOpsClient:
         project = self.project or (await self.projects())[0]["name"]
         return await self._get(f"{project}/_apis/build/builds/{run_id}/Timeline")
 
-    async def logs(self, run_id: int) -> dict[str, Any]:
+    async def logs(self, run_id: int, records: list[dict[str, Any]]) -> str:
+        """Return error messages followed by the log tails of failed steps (or the latest logs)."""
         project = self.project or (await self.projects())[0]["name"]
-        return await self._get(f"{project}/_apis/pipelines/{run_id}/logs")
+        base = f"{project}/_apis/build/builds/{run_id}/logs"
+        errors = [
+            f"{record.get('name')}: {issue.get('message')}"
+            for record in records
+            for issue in record.get("issues") or []
+            if issue.get("type") == "error"
+        ]
+        log_ids = [
+            record["log"]["id"]
+            for record in records
+            if record.get("result") == "failed" and record.get("type") == "Task" and record.get("log")
+        ]
+        if not log_ids:
+            log_ids = [log["id"] for log in (await self._get(base)).get("value", [])]
+        sections = ["\n".join(errors)] if errors else []
+        for log_id in log_ids[-5:]:
+            lines = (await self._get(f"{base}/{log_id}")).get("value", [])
+            sections.append("\n".join(lines[-100:]))
+        return "\n\n".join(sections)
 
     async def retry_run(self, run_id: int) -> dict[str, Any]:
         project = self.project or (await self.projects())[0]["name"]
