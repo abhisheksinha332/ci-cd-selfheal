@@ -75,60 +75,60 @@ stages:
 # TERRAFORM
 # =====================================================
 
-- stage: Terraform
-  displayName: Terraform
-  dependsOn: Validate
-  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
-  jobs:
-  - job: Provision
-    displayName: Terraform Plan and Apply
-    steps:
-    - task: TerraformInstaller@2
-      inputs:
-        terraformVersion: '1.9.8'
+# - stage: Terraform
+#   displayName: Terraform
+#   dependsOn: Validate
+#   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+#   jobs:
+#   - job: Provision
+#     displayName: Terraform Plan and Apply
+#     steps:
+#     - task: TerraformInstaller@2
+#       inputs:
+#         terraformVersion: '1.9.8'
 
-    - task: AzureCLI@2
-      displayName: Terraform Init, Plan, and Apply
-      inputs:
-        azureSubscription: $(azureServiceConnection)
-        scriptType: bash
-        scriptLocation: inlineScript
-        workingDirectory: infra
-        addSpnToEnvironment: true
-        inlineScript: |
-          set -euo pipefail
-          export ARM_USE_AZUREAD=true
-          export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
-          export ARM_CLIENT_ID="$servicePrincipalId"
-          export ARM_TENANT_ID="$tenantId"
-          if [ -n "${idToken:-}" ]; then
-            export ARM_USE_OIDC=true
-            export ARM_OIDC_TOKEN="$idToken"
-          elif [ -n "${servicePrincipalKey:-}" ]; then
-            export ARM_CLIENT_SECRET="$servicePrincipalKey"
-          else
-            echo "The service connection must use a service principal or workload identity federation." >&2
-            exit 1
-          fi
+#     - task: AzureCLI@2
+#       displayName: Terraform Init, Plan, and Apply
+#       inputs:
+#         azureSubscription: $(azureServiceConnection)
+#         scriptType: bash
+#         scriptLocation: inlineScript
+#         workingDirectory: infra
+#         addSpnToEnvironment: true
+#         inlineScript: |
+#           set -euo pipefail
+#           export ARM_USE_AZUREAD=true
+#           export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+#           export ARM_CLIENT_ID="$servicePrincipalId"
+#           export ARM_TENANT_ID="$tenantId"
+#           if [ -n "${idToken:-}" ]; then
+#             export ARM_USE_OIDC=true
+#             export ARM_OIDC_TOKEN="$idToken"
+#           elif [ -n "${servicePrincipalKey:-}" ]; then
+#             export ARM_CLIENT_SECRET="$servicePrincipalKey"
+#           else
+#             echo "The service connection must use a service principal or workload identity federation." >&2
+#             exit 1
+#           fi
 
-          terraform init -input=false \
-            -backend-config="resource_group_name=$STATE_RESOURCE_GROUP" \
-            -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT" \
-            -backend-config="container_name=$STATE_CONTAINER" \
-            -backend-config="key=$STATE_KEY" \
-            -backend-config="use_azuread_auth=true"
-          terraform plan -input=false -out=tfplan
-          terraform apply -input=false tfplan
-      env:
-        STATE_RESOURCE_GROUP: $(stateResourceGroup)
-        STATE_STORAGE_ACCOUNT: $(stateStorageAccount)
-        STATE_CONTAINER: $(stateContainer)
-        STATE_KEY: $(stateKey)
-        TF_VAR_resource_group_name: $(resourceGroup)
-        TF_VAR_location: $(location)
-        TF_VAR_app_service_plan_name: $(appServicePlan)
-        TF_VAR_backend_app_name: $(backendApp)
-        TF_VAR_frontend_app_name: $(frontendApp)
+#           terraform init -input=false \
+#             -backend-config="resource_group_name=$STATE_RESOURCE_GROUP" \
+#             -backend-config="storage_account_name=$STATE_STORAGE_ACCOUNT" \
+#             -backend-config="container_name=$STATE_CONTAINER" \
+#             -backend-config="key=$STATE_KEY" \
+#             -backend-config="use_azuread_auth=true"
+#           terraform plan -input=false -out=tfplan
+#           terraform apply -input=false tfplan
+#       env:
+#         STATE_RESOURCE_GROUP: $(stateResourceGroup)
+#         STATE_STORAGE_ACCOUNT: $(stateStorageAccount)
+#         STATE_CONTAINER: $(stateContainer)
+#         STATE_KEY: $(stateKey)
+#         TF_VAR_resource_group_name: $(resourceGroup)
+#         TF_VAR_location: $(location)
+#         TF_VAR_app_service_plan_name: $(appServicePlan)
+#         TF_VAR_backend_app_name: $(backendApp)
+#         TF_VAR_frontend_app_name: $(frontendApp)
 
 # =====================================================
 # BACKEND
