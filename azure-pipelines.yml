@@ -12,7 +12,7 @@ pool:
 
 variables:
 - name: azureServiceConnection
-  value: YOUR-AZURE-SERVICE-CONNECTION
+  value: Abhishek
 - name: resourceGroup
   value: ci-cd-selfheal-rg
 - name: location
@@ -20,9 +20,9 @@ variables:
 - name: appServicePlan
   value: ci-cd-selfheal-plan
 - name: backendApp
-  value: YOUR-UNIQUE-SELFHEAL-BACKEND
+  value: selfheal-backend
 - name: frontendApp
-  value: YOUR-UNIQUE-SELFHEAL-FRONTEND
+  value: selfheal-frontend
 - name: stateResourceGroup
   value: abhi-rg
 - name: stateStorageAccount
@@ -31,6 +31,7 @@ variables:
   value: terraformstate
 - name: stateKey
   value: ci-cd-selfheal.tfstate
+- group: Terraform_SPN
 
 stages:
 
