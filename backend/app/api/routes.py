@@ -68,6 +68,16 @@ async def pipelines():
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
+@router.get("/azure-devops/pipeline-summaries")
+async def pipeline_summaries():
+    if get_settings().demo_mode:
+        return demo_pipelines()
+    try:
+        return await AzureDevOpsClient().pipeline_summaries()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
 @router.get("/azure-devops/pipelines/{pipeline_id}")
 async def pipeline(pipeline_id: int):
     if get_settings().demo_mode:

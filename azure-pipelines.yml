@@ -55,7 +55,7 @@ stages:
         versionSpec: '22.x'
     - script: |
         npm ci
-        node --test src/services/websocket.test.js
+        node --test src/services/*.test.js
         npm run build
       workingDirectory: frontend
 

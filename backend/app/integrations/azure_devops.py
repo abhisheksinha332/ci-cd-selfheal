@@ -63,6 +63,31 @@ class AzureDevOpsClient:
         data = await self._get(f"{project}/_apis/pipelines", {"$top": 500})
         return data.get("value", [])
 
+    async def pipeline_summaries(self) -> list[dict[str, Any]]:
+        project = self.project
+        if not project:
+            projects = await self.projects()
+            if not projects:
+                return []
+            project = projects[0]["name"]
+        data = await self._get(
+            f"{project}/_apis/build/definitions",
+            {"$top": 500, "includeLatestBuilds": "true"},
+        )
+        summaries = []
+        for definition in data.get("value", []):
+            build = definition.get("latestBuild") or definition.get("latestCompletedBuild") or {}
+            summaries.append({
+                "id": definition["id"],
+                "name": definition["name"],
+                "project": (definition.get("project") or {}).get("name") or project,
+                "latest_run": build.get("buildNumber") or build.get("id"),
+                "status": (build.get("result") if build.get("result") not in (None, "none") else None) or build.get("status"),
+                "start_time": build.get("startTime"),
+                "finish_time": build.get("finishTime"),
+            })
+        return summaries
+
     async def pipeline(self, pipeline_id: int) -> dict[str, Any]:
         project = self.project or (await self.projects())[0]["name"]
         return await self._get(f"{project}/_apis/pipelines/{pipeline_id}")

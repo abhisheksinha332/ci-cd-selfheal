@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart, Bar } from 'recharts'
 import api from './services/api'
+import { formatDuration } from './services/pipeline'
 import { websocketUrl } from './services/websocket'
 import './App.css'
 
@@ -120,10 +121,10 @@ function Projects() {
 }
 
 function Pipelines() {
-  const pipelines = useApi('/api/v1/azure-devops/pipelines')
+  const pipelines = useApi('/api/v1/azure-devops/pipeline-summaries')
   const [search, setSearch] = useState('')
   const filtered = (pipelines.data || []).filter(p => p.name?.toLowerCase().includes(search.toLowerCase()))
-  return <><PageHeader title="Pipelines" subtitle="Search and monitor pipeline definitions" action={<button className="secondary-button"><RefreshCw size={15}/> Refresh</button>}/><section className="panel"><input className="search" placeholder="Search pipelines..." value={search} onChange={e => setSearch(e.target.value)}/><div className="table-wrap"><table><thead><tr><th>Name</th><th>Project</th><th>Latest run</th><th>Status</th><th>Duration</th><th></th></tr></thead><tbody>{filtered.map(p => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.project || p.projectName || '—'}</td><td>{p.latest_run || '—'}</td><td><StatusBadge status={p.status || p.result || 'unknown'}/></td><td>{p.duration || '—'}</td><td><button className="icon-button"><ChevronRight size={16}/></button></td></tr>)}</tbody></table></div></section></>
+  return <><PageHeader title="Pipelines" subtitle="Search and monitor pipeline definitions" action={<button className="secondary-button" onClick={() => pipelines.refetch()} disabled={pipelines.isFetching}><RefreshCw size={15}/> Refresh</button>}/><section className="panel"><input className="search" placeholder="Search pipelines..." value={search} onChange={e => setSearch(e.target.value)}/>{pipelines.isError && <p role="alert">Unable to load pipelines: {pipelines.error?.response?.data?.detail || pipelines.error.message}</p>}<div className="table-wrap"><table><thead><tr><th>Name</th><th>Project</th><th>Latest run</th><th>Status</th><th>Duration</th><th></th></tr></thead><tbody>{filtered.map(p => <tr key={p.id}><td><strong>{p.name}</strong></td><td>{p.project || '—'}</td><td>{p.latest_run ?? '—'}</td><td><StatusBadge status={p.status || 'unknown'}/></td><td>{p.duration || formatDuration(p.start_time, p.finish_time)}</td><td><button className="icon-button"><ChevronRight size={16}/></button></td></tr>)}</tbody></table></div></section></>
 }
 
 function Runs() {

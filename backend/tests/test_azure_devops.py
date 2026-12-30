@@ -4,6 +4,40 @@ from types import SimpleNamespace
 from app.integrations import azure_devops
 
 
+def test_pipeline_summaries_include_latest_build_and_no_build():
+    calls = []
+
+    async def get(path, params=None):
+        calls.append((path, params))
+        return {"value": [
+            {"id": 1, "name": "CI", "latestBuild": {
+                "id": 42, "buildNumber": "20261230.1", "result": "failed",
+                "startTime": "2026-12-30T10:00:00Z", "finishTime": "2026-12-30T10:01:00Z",
+            }},
+            {"id": 2, "name": "New"},
+            {"id": 3, "name": "Running", "project": {"name": "P"}, "latestBuild": {
+                "id": 43, "status": "inProgress", "result": "none", "startTime": "2026-12-30T10:02:00Z",
+            }},
+        ]}
+
+    client = azure_devops.AzureDevOpsClient.__new__(azure_devops.AzureDevOpsClient)
+    client.project = "P"
+    client._get = get
+    result = asyncio.run(client.pipeline_summaries())
+
+    assert calls == [("P/_apis/build/definitions", {"$top": 500, "includeLatestBuilds": "true"})]
+    assert result[0] == {
+        "id": 1, "name": "CI", "project": "P", "latest_run": "20261230.1",
+        "status": "failed", "start_time": "2026-12-30T10:00:00Z",
+        "finish_time": "2026-12-30T10:01:00Z",
+    }
+    assert result[1]["latest_run"] is None
+    assert result[1]["status"] is None
+    assert result[2]["latest_run"] == 43
+    assert result[2]["status"] == "inProgress"
+    assert result[2]["finish_time"] is None
+
+
 def test_logs_returns_errors_and_failed_step_output():
     paths = []
 
